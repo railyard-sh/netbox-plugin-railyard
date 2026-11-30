@@ -1,0 +1,91 @@
+name: Release
+
+# Publishes to PyPI when a version tag (v0.2.0, matching pyproject.toml's version and netbox_railyard.__version__)
+# is pushed, with PyPI Trusted Publishing (OIDC): no API token is stored. PyPI must list this repository, this
+# workflow (release.yml) and the `pypi` environment as a trusted publisher of the project.
+#
+# Run it by hand (Actions -> Release -> Run workflow) to build, check and publish to TestPyPI instead, which needs
+# the same trusted publisher on test.pypi.org with the `testpypi` environment. TestPyPI refuses a version it already
+# has, so that upload is skipped when the version is there.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PACKAGE: netbox_railyard
+
+jobs:
+  build:
+    name: build and check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install build tools
+        run: python -m pip install "build==1.6.1" "twine==7.0.0"
+      - name: Build the sdist and wheel
+        run: python -m build
+      - name: Check the distributions
+        run: python -m twine check --strict dist/*
+      - name: The wheel's version is the package's (and the tag's)
+        run: |
+          version="$(basename dist/*.whl | cut -d- -f2)"
+          declared="$(sed -nE 's/^__version__ = "(.*)"$/\1/p' "$PACKAGE/__init__.py")"
+          if [ "$version" != "$declared" ]; then
+            echo "::error::pyproject.toml's version $version differs from $PACKAGE.__version__ $declared."
+            exit 1
+          fi
+          if [ "$GITHUB_EVENT_NAME" = "push" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match the package version $version (expected v$version)."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          if-no-files-found: error
+
+  pypi:
+    name: publish to PyPI
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/netbox-plugin-railyard/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+
+  testpypi:
+    name: publish to TestPyPI
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/project/netbox-plugin-railyard/
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          repository-url: https://test.pypi.org/legacy/
+          skip-existing: true

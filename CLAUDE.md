@@ -33,9 +33,14 @@ messages), make it in **railyard-sync** and bump the pin here; the plugin keeps 
 | `railyard_sync.importer.run.ImportRun` | the import flow (fetch + same-source check, build, merge, check, save) |
 | `railyard_sync.plans` | the 402 upgrade messages both jobs show |
 
-**The dependency is pinned to a railyard-sync release tag** in `pyproject.toml`
-(`railyard-sync @ git+https://…@v0.2.1`) until railyard-sync is on PyPI. `dev/setup.sh` reads the pin from there.
-When railyard-sync changes, tag a release, move the pin, and re-run the integration suite.
+**The dependency is a PyPI version range** in `pyproject.toml` (`railyard-sync>=0.2.1,<0.3`): PyPI refuses
+direct-URL (git) dependencies. `dev/setup.sh` fetches the release tag of its lower bound. When the plugin needs a
+railyard-sync change, release railyard-sync (its tag publishes it to PyPI), raise the lower bound, and re-run the
+integration suite; widen the upper bound only after testing a new minor.
+
+**Releasing the plugin:** bump `version` in `pyproject.toml` and `__version__` in `netbox_railyard/__init__.py`,
+merge, then push a tag `v<version>`. `.github/workflows/release.yml` checks the tag matches both, builds, runs
+`twine check`, and publishes to PyPI by Trusted Publishing (environment `pypi`); a manual run publishes to TestPyPI.
 
 `netbox_railyard/__init__.py` guards `from netbox.plugins import PluginConfig` so `policy.py` imports (and is
 unit-tested) without NetBox.
@@ -102,7 +107,7 @@ See `netbox_railyard/CLAUDE.md` for the glue (target, reader, jobs, UI) and the 
 
 ```
 python3.12 -m venv .venv && . .venv/bin/activate
-pip install -e ".[dev]"   # railyard-sync from GitHub at the pinned release tag
+pip install -e ".[dev]"   # railyard-sync from PyPI
 pytest                    # NetBox-free suite
 ruff check . && ruff format --check .
 NETBOX_DIR=/path/to/netbox ./dev/run-integration-tests.sh   # tests/integration: NetBox + Postgres + Redis
@@ -115,8 +120,8 @@ them), the import's a `FakeRailyard` behind the real `RailyardClient`.
 
 ## Local NetBox + deploying
 
-- **Local end-to-end:** `./dev/setup.sh` clones netbox-docker next door, fetches railyard-sync at the pinned
-  commit (or `RAILYARD_SYNC_DIR=…` for a local checkout) and overlays the plugin; then `docker compose build &&
+- **Local end-to-end:** `./dev/setup.sh` clones netbox-docker next door, fetches railyard-sync at its lower bound's
+  release tag (or `RAILYARD_SYNC_DIR=…` for a local checkout) and overlays the plugin; then `docker compose build &&
   docker compose up -d` in the printed work dir. See `dev/README.md`.
 - The sync only sees what Railyard's API serves: a Railyard instance must be **deployed** with the
   `netbox-sync` deliverable (railyard commit "feat: netbox-sync and nautobot-sync…", #1009).

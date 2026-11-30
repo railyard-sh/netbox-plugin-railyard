@@ -5,6 +5,7 @@
 #
 #   ./dev/setup.sh            # clone netbox-docker + overlay the plugin, then print next steps
 #   RAILYARD_SYNC_DIR=../railyard-sync ./dev/setup.sh   # …with a local railyard-sync checkout
+#   RAILYARD_SYNC_REF=v0.2.2 ./dev/setup.sh              # …with another railyard-sync release
 #   RAILYARD_TOKEN=ry_… docker compose up   (run inside the work dir it prints)
 #
 # Requires Docker Desktop running.
@@ -34,8 +35,9 @@ rsync -a --exclude '.venv' --exclude '.git' --exclude '__pycache__' --exclude '.
   --exclude '.ruff_cache' --exclude '.devicetype-cache' \
   "$PLUGIN_DIR/" "$WORK_DIR/netbox-plugin-railyard/"
 
-# railyard-sync at the commit pyproject.toml pins, fetched on the host so the image needs no git.
-RAILYARD_SYNC_REF="$(grep -oE 'railyard-sync@[0-9a-zA-Z._-]+' "$PLUGIN_DIR/pyproject.toml" | head -1 | cut -d@ -f2)"
+# railyard-sync at the release tag of pyproject.toml's lower bound (railyard-sync>=0.2.1 → v0.2.1), or
+# RAILYARD_SYNC_REF (a tag, branch or commit), fetched on the host so the image needs no git.
+RAILYARD_SYNC_REF="${RAILYARD_SYNC_REF:-v$(grep -oE 'railyard-sync>=[0-9][0-9a-zA-Z.]*' "$PLUGIN_DIR/pyproject.toml" | head -1 | cut -d= -f2)}"
 echo "▸ railyard-sync: ${RAILYARD_SYNC_DIR:-github.com/railyard-sh/railyard-sync@$RAILYARD_SYNC_REF}"
 rm -rf "$WORK_DIR/railyard-sync"
 if [ -n "${RAILYARD_SYNC_DIR:-}" ]; then

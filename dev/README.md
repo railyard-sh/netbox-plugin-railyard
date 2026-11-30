@@ -39,9 +39,9 @@ role in the org you import into).
 
 ## Iterating on the plugin
 
-After editing the plugin, re-sync the source and rebuild. `dev/setup.sh` fetches railyard-sync at the commit
-`pyproject.toml` pins; to try local railyard-sync changes, pass your checkout with
-`RAILYARD_SYNC_DIR=../railyard-sync ./dev/setup.sh`.
+After editing the plugin, re-sync the source and rebuild. `dev/setup.sh` fetches railyard-sync at the release tag of
+`pyproject.toml`'s lower bound (`RAILYARD_SYNC_REF=v0.2.2` picks another); to try local railyard-sync changes, pass
+your checkout with `RAILYARD_SYNC_DIR=../railyard-sync ./dev/setup.sh`.
 
 ```bash
 ./dev/setup.sh && (cd ../netbox-docker-railyard && docker compose build && docker compose up -d)

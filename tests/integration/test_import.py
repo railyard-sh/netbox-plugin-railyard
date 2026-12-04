@@ -260,14 +260,14 @@ class ImportTestCase(SyncTestCase):
         return result, job
 
     def create(self, **options):
-        result, job = self.run_import(name="LDN1 baseline", dry_run=False, **options)
+        result, job = self.run_import(estate_name="LDN1 baseline", dry_run=False, **options)
         self.assertNotIsInstance(result, JobFailed, self.log(job))
         return result, self.railyard.projects[result["project_id"]]
 
 
 class ImportJobTests(ImportTestCase):
     def test_dry_run_reports_and_saves_nothing(self):
-        result, job = self.run_import(name="LDN1 baseline", dry_run=True)
+        result, job = self.run_import(estate_name="LDN1 baseline", dry_run=True)
         self.assertNotIsInstance(result, JobFailed, self.log(job))
         self.assertTrue(result["dry_run"])
         self.assertEqual(self.railyard.puts(), [])
@@ -351,7 +351,7 @@ class ImportJobTests(ImportTestCase):
                 "projectPass": True,
             },
         )
-        result, job = self.run_import(name="LDN1 baseline", dry_run=False)
+        result, job = self.run_import(estate_name="LDN1 baseline", dry_run=False)
         self.assertIsInstance(result, JobFailed)
         self.assertIn(
             "This import has 2 racks; the Community plan allows 1 per estate. Upgrade to Pro, buy a Project Pass "
@@ -363,7 +363,7 @@ class ImportJobTests(ImportTestCase):
         self.railyard.problems = [
             {"severity": "error", "code": "placement.overlap", "message": "two devices overlap", "rackId": "x"}
         ]
-        result, job = self.run_import(name="LDN1 baseline", dry_run=False)
+        result, job = self.run_import(estate_name="LDN1 baseline", dry_run=False)
         self.assertIsInstance(result, JobFailed)
         self.assertIn("so it was not saved", self.log(job))
         self.assertEqual(self.railyard.puts(), [])
@@ -389,7 +389,7 @@ class ImportPermissionTests(ImportTestCase):
 
     def test_the_job_refuses_a_user_who_may_not_view_what_it_reads(self):
         self.add_permissions(*[p for p in import_permissions() if p != "dcim.view_cable"])
-        result, job = self.run_import(name="x", dry_run=True)
+        result, job = self.run_import(estate_name="x", dry_run=True)
         self.assertIsInstance(result, JobFailed)
         self.assertIn("dcim.view_cable", self.log(job))
         self.client_cls.assert_not_called()
@@ -422,9 +422,29 @@ class ImportPermissionTests(ImportTestCase):
             resp = self.client.post(reverse(URL), {"sites": [site.pk], "org": "", "name": "LDN1", "dry_run": "on"})
         self.assertEqual(resp.status_code, 302, resp.content.decode()[:2000])
         kwargs = enqueue.call_args.kwargs
-        queued = (kwargs["sites"], kwargs["name"], kwargs["project"], kwargs["dry_run"])
+        queued = (kwargs["sites"], kwargs["estate_name"], kwargs["project"], kwargs["dry_run"])
         self.assertEqual(queued, ([site.pk], "LDN1", None, True))
         self.assertTrue(kwargs["netbox_url"].startswith("http://testserver"))
+        # `name` is NetBox's own enqueue argument (the job's title): the estate's name passed as `name` never
+        # reached the job, so every import into a new estate failed with "Enter a name for the new Railyard estate".
+        self.assertNotIn("name", kwargs)
+
+    def test_the_form_queues_the_estate_name_for_the_job(self):
+        """Through NetBox's real enqueue: the job keeps its own title and its run gets the estate's name."""
+        self.add_permissions(*import_permissions())
+        self.client.force_login(self.user)
+        site = self.objects["ldn1"]
+        with (
+            self.settings(PLUGINS_CONFIG=plugin_settings()),
+            mock.patch("django_rq.get_queue") as get_queue,
+            self.captureOnCommitCallbacks(execute=True),  # NetBox hands the job to RQ when the request commits
+        ):
+            resp = self.client.post(reverse(URL), {"sites": [site.pk], "org": "", "name": "LDN1", "dry_run": "on"})
+        self.assertEqual(resp.status_code, 302, resp.content.decode()[:2000])
+        job = Job.objects.latest("created")
+        self.assertEqual(job.name, RailyardImportJob.Meta.name)
+        queued = get_queue.return_value.enqueue.call_args.kwargs
+        self.assertEqual(queued.get("estate_name"), "LDN1")
 
     def test_the_form_needs_sites_and_one_estate(self):
         self.add_permissions(*import_permissions())

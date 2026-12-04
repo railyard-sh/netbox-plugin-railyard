@@ -64,7 +64,7 @@ class RailyardImportJob(RailyardJob):
         sites=None,
         org=None,
         project=None,
-        name=None,
+        estate_name=None,
         dry_run=True,
         allow_deletes=False,
         netbox_url="",
@@ -75,12 +75,13 @@ class RailyardImportJob(RailyardJob):
 
         # The job is the enforcement point for the allowlist, whatever enqueued it.
         targets = sync_targets()
+        name = None  # the new estate's name; a refresh keeps the estate's own
         try:
             org = targets.check_org(org)
             if project:
                 project = targets.check_project(project)
             else:
-                name = validate_estate_name(name)
+                name = validate_estate_name(estate_name)
         except TargetNotAllowed as exc:
             self._fail(str(exc))
 

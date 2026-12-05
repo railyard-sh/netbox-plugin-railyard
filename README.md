@@ -69,7 +69,8 @@ NetBox (give both the same Railyard URL).
   tag, never by name.
 - **It never takes over objects you created.** If NetBox already has a manufacturer, device type, role, site,
   location or rack with the same name, the sync *uses* it (for example, it places its devices in your
-  existing rack) but never tags, changes or deletes it.
+  existing rack) but never tags, changes or deletes it. A manufacturer or role is also found by its slug, so
+  Railyard's `leaf` uses your `Leaf`; the sync then keeps your spelling (the job log shows both).
 - **Conflicts are skipped and reported.** If your NetBox already has a device with the same name in the same
   site, the sync doesn't touch it; it skips that device, its ports and cables, and lists them in the job log.
   The same applies to a port that is already cabled, and to a device type whose slug another type uses.

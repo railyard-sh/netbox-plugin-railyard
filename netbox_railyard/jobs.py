@@ -28,6 +28,7 @@ from diffsync.exceptions import ObjectCrudException
 from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
+from netbox.context import current_request, events_queue, query_cache
 from netbox.jobs import JobRunner
 from railyard_sync.client import RailyardClient
 from railyard_sync.errors import (
@@ -68,9 +69,24 @@ def _label(model) -> str:
     return _NB_MODEL[model.get_type()]._meta.label_lower
 
 
+@contextmanager
 def _change_logging(user):
-    """NetBox's request processors (change logging, event rules) for a job running as ``user``."""
-    request = NetBoxFakeRequest(
+    """NetBox's request processors (change logging, event rules) for a job running as ``user``.
+
+    NetBox 4.5's ``event_tracking`` leaves its request (and event queue) set when the block raises, as a refused
+    or rolled-back sync does; 4.6 restores them. Left set, whatever the worker changes next is change-logged as
+    this job's user. So the context is put back here, whichever NetBox runs the job."""
+    tokens = [(var, var.set(var.get())) for var in (current_request, events_queue, query_cache)]
+    try:
+        with apply_request_processors(_fake_request(user)):
+            yield
+    finally:
+        for var, token in reversed(tokens):
+            var.reset(token)
+
+
+def _fake_request(user):
+    return NetBoxFakeRequest(
         {
             "META": {},
             "COOKIES": {},
@@ -83,7 +99,6 @@ def _change_logging(user):
             "id": uuid.uuid4(),
         }
     )
-    return apply_request_processors(request)
 
 
 def netbox_release() -> str:

@@ -18,6 +18,7 @@ from dcim.models import (
     Site,
 )
 from extras.models import Tag
+from netbox.context import current_request
 from users.models import ObjectPermission
 
 from netbox_railyard.policy import ownership_tag
@@ -88,6 +89,29 @@ class OwnershipTests(SyncTestCase):
         site.refresh_from_db()
         self.assertEqual(site.status, "planned")
         self.assertTrue(Site.objects.filter(pk=site.pk).exists())
+
+    def test_a_shared_role_or_manufacturer_spelled_otherwise_settles(self):
+        """NetBox finds a shared role or manufacturer by name, then by slug, so Railyard's "leaf" uses the
+        operator's "Leaf". The sync then names it as NetBox does: compared as Railyard spells it, every later run
+        "updated" every device with that role for ever (a change-log row each), and the device types it created
+        under the manufacturer read as stale."""
+        role = DeviceRole.objects.create(name="Leaf", slug="leaf", description="operator's")
+        mfr = Manufacturer.objects.create(name="ACME", slug="acme", description="operator's")
+
+        result, job = self.sync(dry_run=False)
+        self.assertNotIsInstance(result, JobFailed, self.log(job))
+        self.assertIn("device role Leaf (Railyard: leaf)", self.log(job))
+        self.assertIn("manufacturer ACME (Railyard: Acme)", self.log(job))
+        self.assertTrue(Device.objects.filter(role=role, tags=self.tag()).exists())
+        ours = DeviceType.objects.filter(tags=self.tag())
+        self.assertEqual(set(ours.values_list("manufacturer", flat=True)), {mfr.pk})
+        role.refresh_from_db(), mfr.refresh_from_db()
+        self.assertEqual((role.name, mfr.name), ("Leaf", "ACME"))
+        self.assertFalse(role.tags.exists() or mfr.tags.exists())
+
+        again, job = self.sync(dry_run=False, allow_deletes=True)
+        diff = again["diff"]
+        self.assertEqual((diff["create"], diff["update"], diff["delete"]), (0, 0, 0), self.log(job))
 
     def test_same_named_device_in_the_same_site_is_a_conflict_not_an_adoption(self):
         site = operator_site()
@@ -239,6 +263,8 @@ class OwnershipTests(SyncTestCase):
         self.assertIn("rolled back", self.log(job))
         self.assertEqual(Device.objects.count(), 1)  # only the operator's
         self.assertFalse(Tag.objects.exists())
+        # NetBox 4.5 left the job's request behind: the worker's next change was logged as this user
+        self.assertIsNone(current_request.get())
 
 
 class PatchPanelTests(SyncTestCase):

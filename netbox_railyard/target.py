@@ -65,6 +65,27 @@ from railyard_sync.export.devicetype_library import DeviceTypeLibrary, DeviceTyp
 from railyard_sync.export.mappings import slugify
 from railyard_sync.export.ownership import COMPONENT_TYPES, OwnershipMixin, OwnershipReport
 
+try:  # railyard-sync releases after 0.2.1
+    from railyard_sync.export.ownership import use_dcim_spellings
+except ImportError:  # pragma: no cover - the same rule until the plugin requires a railyard-sync that has it
+
+    def use_dcim_spellings(source, *, manufacturers: dict[str, str], roles: dict[str, str]) -> None:
+        """Name shared manufacturers and device roles in ``source`` as NetBox spells them (see railyard-sync's
+        ``railyard_sync.export.ownership.use_dcim_spellings``, which this copies)."""
+        if manufacturers:
+            for dt in list(source.get_all("device_type")):
+                name = manufacturers.get(dt.manufacturer)
+                if name is None or source.get_or_none("device_type", {"manufacturer": name, "model": dt.model}):
+                    continue
+                source.remove(dt)
+                dt.manufacturer = name
+                source.add(dt)
+        if manufacturers or roles:
+            for dev in source.get_all("device"):
+                dev.manufacturer = manufacturers.get(dev.manufacturer, dev.manufacturer)
+                dev.role = roles.get(dev.role, dev.role)
+
+
 from . import devicetypes
 
 CUSTOM_FIELD = "railyard_id"
@@ -917,9 +938,27 @@ class NetBoxAdapter(OwnershipMixin, Adapter):
         def new(type_name: str):
             return [m for m in source.get_all(type_name) if not self._owns(m)]
 
+        # A shared manufacturer or role is found by name, then by slug: under another spelling the sync uses
+        # NetBox's (use_dcim_spellings), so what it creates reads back as the document names it.
+        spelled: dict[str, dict[str, str]] = {"manufacturer": {}, "device_role": {}}
+        finders = {"manufacturer": _find_manufacturer, "device_role": _find_role}
+
+        def shared(model_type: str, model) -> None:
+            found = finders[model_type](model.name)
+            if found is None:
+                return
+            label = model_type.replace("_", " ")
+            if found.name != model.name:
+                spelled[model_type][model.name] = found.name
+                reference(model, f"{label} {found.name} (Railyard: {model.name})")
+            else:
+                reference(model, f"{label} {model.name}")
+
         for m in new("manufacturer"):
-            if _find_manufacturer(m.name) is not None:
-                reference(m, f"manufacturer {m.name}")
+            shared("manufacturer", m)
+        for role in new("device_role"):
+            shared("device_role", role)
+        use_dcim_spellings(source, manufacturers=spelled["manufacturer"], roles=spelled["device_role"])
         for dt in new("device_type"):
             mfr = _find_manufacturer(dt.manufacturer)
             if mfr is None:
@@ -929,9 +968,6 @@ class NetBoxAdapter(OwnershipMixin, Adapter):
             elif dt.slug and NBDeviceType.objects.filter(manufacturer=mfr, slug=dt.slug).exists():
                 skipped_types.add((dt.manufacturer, dt.model))
                 conflict(dt, f"device type {dt.manufacturer} {dt.model}: slug {dt.slug!r} is used by another type")
-        for role in new("device_role"):
-            if _find_role(role.name) is not None:
-                reference(role, f"device role {role.name}")
         for site in new("site"):
             if _find_site(site.name) is not None:
                 reference(site, f"site {site.name}")

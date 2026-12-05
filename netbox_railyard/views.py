@@ -83,7 +83,8 @@ class RailyardImportView(LoginRequiredMixin, View):
                 sites=None if data["all_sites"] else [site.pk for site in data["sites"]],
                 org=data["org"] or None,
                 project=data["project"] or None,
-                name=data["name"] or None,
+                # Not `name`: NetBox's JobRunner.enqueue takes that as the job's own title.
+                estate_name=data["name"] or None,
                 dry_run=data["dry_run"],
                 allow_deletes=data["allow_deletes"],
                 # This NetBox's address, recorded as the estate's source (PLUGINS_CONFIG netbox_url wins).

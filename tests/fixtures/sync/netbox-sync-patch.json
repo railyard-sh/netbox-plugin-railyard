@@ -23,8 +23,12 @@
         "manufacturer": "Acme",
         "model": "PDU1",
         "slug": "acme-pdu1",
+        "part_number": "",
         "u_height": "0",
         "is_full_depth": "false",
+        "airflow": "",
+        "weight": "",
+        "weight_unit": "",
         "railyard": {
           "kind": "device-type",
           "id": "pdu",
@@ -37,8 +41,12 @@
         "manufacturer": "Acme",
         "model": "PP24",
         "slug": "acme-pp24",
+        "part_number": "",
         "u_height": "1",
         "is_full_depth": "false",
+        "airflow": "",
+        "weight": "",
+        "weight_unit": "",
         "railyard": {
           "kind": "device-type",
           "id": "pp",
@@ -51,8 +59,12 @@
         "manufacturer": "Acme",
         "model": "SRV1",
         "slug": "acme-srv1",
+        "part_number": "",
         "u_height": "2",
         "is_full_depth": "true",
+        "airflow": "",
+        "weight": "",
+        "weight_unit": "",
         "railyard": {
           "kind": "device-type",
           "id": "srv",
@@ -65,8 +77,12 @@
         "manufacturer": "Acme",
         "model": "SW1",
         "slug": "acme-sw1",
+        "part_number": "",
         "u_height": "1",
         "is_full_depth": "true",
+        "airflow": "",
+        "weight": "",
+        "weight_unit": "",
         "railyard": {
           "kind": "device-type",
           "id": "sw",
@@ -80,7 +96,7 @@
       {
         "name": "compute",
         "slug": "compute",
-        "color": "9e9e9e",
+        "color": "2196f3",
         "railyard": {
           "kind": "role"
         }
@@ -88,7 +104,7 @@
       {
         "name": "leaf",
         "slug": "leaf",
-        "color": "9e9e9e",
+        "color": "4caf50",
         "railyard": {
           "kind": "role"
         }
@@ -96,7 +112,7 @@
       {
         "name": "patch",
         "slug": "patch",
-        "color": "9e9e9e",
+        "color": "ff9800",
         "railyard": {
           "kind": "role"
         }
@@ -104,7 +120,7 @@
       {
         "name": "power",
         "slug": "power",
-        "color": "9e9e9e",
+        "color": "ff9800",
         "railyard": {
           "kind": "role"
         }
@@ -147,6 +163,13 @@
         "comments": "",
         "tags": "",
         "location": "A",
+        "form_factor": "",
+        "outer_width": "600",
+        "outer_depth": "1070",
+        "outer_unit": "mm",
+        "max_weight": "",
+        "weight_unit": "",
+        "role": "",
         "railyard": {
           "kind": "rack",
           "id": "r1"
@@ -342,6 +365,8 @@
         "device": "SRV-1",
         "name": "PSU1",
         "type": "iec-60320-c14",
+        "maximum_draw": "",
+        "allocated_draw": "",
         "railyard": {
           "kind": "power-port",
           "placementId": "p_srv",
@@ -350,6 +375,8 @@
         }
       }
     ],
+    "console-ports": [],
+    "console-server-ports": [],
     "cables": [
       {
         "side_a_device": "SW-1",
@@ -362,6 +389,8 @@
         "status": "connected",
         "label": "L1",
         "color": "",
+        "length": "1",
+        "length_unit": "m",
         "railyard": {
           "kind": "cable",
           "id": "c1"
@@ -378,6 +407,8 @@
         "status": "connected",
         "label": "",
         "color": "",
+        "length": "1.5",
+        "length_unit": "m",
         "railyard": {
           "kind": "cable",
           "id": "c2"
@@ -394,6 +425,8 @@
         "status": "connected",
         "label": "",
         "color": "",
+        "length": "",
+        "length_unit": "",
         "railyard": {
           "kind": "power-link",
           "id": "pw1"

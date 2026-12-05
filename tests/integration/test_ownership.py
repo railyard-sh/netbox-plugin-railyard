@@ -18,6 +18,7 @@ from dcim.models import (
     Site,
 )
 from extras.models import Tag
+from netbox.context import current_request
 from users.models import ObjectPermission
 
 from netbox_railyard.policy import ownership_tag
@@ -262,6 +263,8 @@ class OwnershipTests(SyncTestCase):
         self.assertIn("rolled back", self.log(job))
         self.assertEqual(Device.objects.count(), 1)  # only the operator's
         self.assertFalse(Tag.objects.exists())
+        # NetBox 4.5 left the job's request behind: the worker's next change was logged as this user
+        self.assertIsNone(current_request.get())
 
 
 class PatchPanelTests(SyncTestCase):
